@@ -1,0 +1,7 @@
+dist/
+bin/
+obj/
+*.exe
+*.pdb
+*.user
+settings.json
