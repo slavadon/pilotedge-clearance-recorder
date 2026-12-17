@@ -19,6 +19,7 @@ namespace PilotEdgeClearanceRecorder
         private const uint RECV_ID_QUIT = 3;
         private const uint RECV_ID_EVENT = 4;
         private const uint RECV_ID_EVENT_FILENAME = 6;
+        private const uint RECV_ID_EVENT_EX1 = 27;
         private const uint RECV_ID_ENUMERATE_INPUT_EVENTS = 34;
         private const uint RECV_ID_SUBSCRIBE_INPUT_EVENT = 36;
 
@@ -321,6 +322,7 @@ namespace PilotEdgeClearanceRecorder
                             break;
 
                         case RECV_ID_EVENT:
+                        case RECV_ID_EVENT_EX1:
                             if (cbData >= 24)
                             {
                                 uint uEventId = (uint)Marshal.ReadInt32(pData, 16);
