@@ -10,7 +10,8 @@ namespace PilotEdgeClearanceRecorder
 {
     public sealed class SimConnectBridge : IDisposable
     {
-        private const uint SIMCONNECT_GROUP_PRIORITY_STANDARD = 1900000000;
+        // SIMCONNECT_GROUP_PRIORITY_LOWEST (4000000000) receives events transmitted at ANY priority (HIGHEST, STANDARD, DEFAULT, LOWEST).
+        private const uint SIMCONNECT_GROUP_PRIORITY_LOWEST = 4000000000;
 
         // SIMCONNECT_RECV_ID values verified against MSFS SimConnect SDK
         private const uint RECV_ID_OPEN = 2;
@@ -227,7 +228,7 @@ namespace PilotEdgeClearanceRecorder
                 _addEventToGroup(hSim, GROUP_MKR, EVT_MARKER_BEACON_TEST_MUTE, 0);
                 _addEventToGroup(hSim, GROUP_MKR, EVT_CUSTOM_PLAY, 0);
                 _addEventToGroup(hSim, GROUP_MKR, EVT_CUSTOM_STOP, 0);
-                _setGroupPriority(hSim, GROUP_MKR, SIMCONNECT_GROUP_PRIORITY_STANDARD);
+                _setGroupPriority(hSim, GROUP_MKR, SIMCONNECT_GROUP_PRIORITY_LOWEST);
             }
 
             UpdateStatus(true, "MSFS: Connected (scanning cockpit PLAY button...)");
