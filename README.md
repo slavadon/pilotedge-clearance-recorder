@@ -69,9 +69,9 @@ Steps:
 
 The mapped line:
 ```ini
-BTN_PLAY-=PilotEdge.ClearancePlay
+BTN_PLAY-=RADIO_VOR4_IDENT_DISABLE
 ```
-sends a custom SimConnect client event directly to the clearance recorder — so your physical RealSimGear `PLAY` button works in **every MSFS 2020/2024 aircraft** (G1000, steam-gauge, third-party, or airliner).
+uses a harmless built-in MSFS audio-ident-disable SimConnect event (no aircraft in MSFS has a 4th VOR receiver, and RealSimGear's parser natively supports standard underscore K-events) — so your physical RealSimGear `PLAY` button works in **every MSFS 2020/2024 aircraft** (G1000, steam-gauge, third-party, or airliner).
 
 ### 3. Stream Deck / SPAD.neXt / Axis & Ohs / MobiFlight
 - **SimConnect:** Fire `B:AS1000_MID_Play_Push` or custom client event `PilotEdge.ClearancePlay` / `PilotEdge.ClearanceStop`.

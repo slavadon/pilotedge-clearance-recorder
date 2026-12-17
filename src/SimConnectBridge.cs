@@ -10,7 +10,8 @@ namespace PilotEdgeClearanceRecorder
 {
     public sealed class SimConnectBridge : IDisposable
     {
-        // SIMCONNECT_GROUP_PRIORITY_LOWEST (4000000000) receives events transmitted at ANY priority (HIGHEST, STANDARD, DEFAULT, LOWEST).
+        private const uint SIMCONNECT_GROUP_PRIORITY_HIGHEST_MASKABLE = 10000000;
+        private const uint SIMCONNECT_GROUP_PRIORITY_DEFAULT = 2000000000;
         private const uint SIMCONNECT_GROUP_PRIORITY_LOWEST = 4000000000;
 
         // SIMCONNECT_RECV_ID values verified against MSFS SimConnect SDK
@@ -27,7 +28,10 @@ namespace PilotEdgeClearanceRecorder
         private const uint EVT_MARKER_BEACON_TEST_MUTE = 11;
         private const uint EVT_CUSTOM_PLAY = 12;
         private const uint EVT_CUSTOM_STOP = 13;
-        private const uint GROUP_MKR = 100;
+        private const uint EVT_STD_PLAY_TRIGGER = 14; // RADIO_VOR4_IDENT_DISABLE (harmless K-event for RealSimGear BTN_PLAY)
+        private const uint GROUP_STD_HIGHEST = 100;
+        private const uint GROUP_STD_DEFAULT = 101;
+        private const uint GROUP_CUSTOM = 102;
         private const uint REQ_ENUM_INPUT_EVENTS = 200;
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
@@ -222,13 +226,26 @@ namespace PilotEdgeClearanceRecorder
             {
                 _mapClientEvent(hSim, EVT_MARKER_SOUND_TOGGLE, "MARKER_SOUND_TOGGLE");
                 _mapClientEvent(hSim, EVT_MARKER_BEACON_TEST_MUTE, "MARKER_BEACON_TEST_MUTE");
+                _mapClientEvent(hSim, EVT_STD_PLAY_TRIGGER, "RADIO_VOR4_IDENT_DISABLE");
                 _mapClientEvent(hSim, EVT_CUSTOM_PLAY, "PilotEdge.ClearancePlay");
                 _mapClientEvent(hSim, EVT_CUSTOM_STOP, "PilotEdge.ClearanceStop");
-                _addEventToGroup(hSim, GROUP_MKR, EVT_MARKER_SOUND_TOGGLE, 0);
-                _addEventToGroup(hSim, GROUP_MKR, EVT_MARKER_BEACON_TEST_MUTE, 0);
-                _addEventToGroup(hSim, GROUP_MKR, EVT_CUSTOM_PLAY, 0);
-                _addEventToGroup(hSim, GROUP_MKR, EVT_CUSTOM_STOP, 0);
-                _setGroupPriority(hSim, GROUP_MKR, SIMCONNECT_GROUP_PRIORITY_LOWEST);
+
+                // Built-in MSFS K-events: register at both HIGHEST_MASKABLE (10M) and DEFAULT (2B) so we catch
+                // events transmitted at HIGHEST, HIGHEST_MASKABLE, or DEFAULT priority without masking the sim.
+                _addEventToGroup(hSim, GROUP_STD_HIGHEST, EVT_MARKER_SOUND_TOGGLE, 0);
+                _addEventToGroup(hSim, GROUP_STD_HIGHEST, EVT_MARKER_BEACON_TEST_MUTE, 0);
+                _addEventToGroup(hSim, GROUP_STD_HIGHEST, EVT_STD_PLAY_TRIGGER, 0);
+                _setGroupPriority(hSim, GROUP_STD_HIGHEST, SIMCONNECT_GROUP_PRIORITY_HIGHEST_MASKABLE);
+
+                _addEventToGroup(hSim, GROUP_STD_DEFAULT, EVT_MARKER_SOUND_TOGGLE, 0);
+                _addEventToGroup(hSim, GROUP_STD_DEFAULT, EVT_MARKER_BEACON_TEST_MUTE, 0);
+                _addEventToGroup(hSim, GROUP_STD_DEFAULT, EVT_STD_PLAY_TRIGGER, 0);
+                _setGroupPriority(hSim, GROUP_STD_DEFAULT, SIMCONNECT_GROUP_PRIORITY_DEFAULT);
+
+                // Dotted custom SimConnect events: LOWEST (4B) catches all transmit priorities.
+                _addEventToGroup(hSim, GROUP_CUSTOM, EVT_CUSTOM_PLAY, 0);
+                _addEventToGroup(hSim, GROUP_CUSTOM, EVT_CUSTOM_STOP, 0);
+                _setGroupPriority(hSim, GROUP_CUSTOM, SIMCONNECT_GROUP_PRIORITY_LOWEST);
             }
 
             UpdateStatus(true, "MSFS: Connected (scanning cockpit PLAY button...)");
@@ -307,14 +324,15 @@ namespace PilotEdgeClearanceRecorder
                             if (cbData >= 24)
                             {
                                 uint uEventId = (uint)Marshal.ReadInt32(pData, 16);
-                                if (uEventId == EVT_CUSTOM_PLAY)
+                                if (uEventId == EVT_CUSTOM_PLAY || uEventId == EVT_STD_PLAY_TRIGGER)
                                 {
                                     long now = sw.ElapsedMilliseconds;
                                     if (now - _lastPlayFireMs > 60)
                                     {
                                         _lastPlayFireMs = now;
+                                        string label = uEventId == EVT_STD_PLAY_TRIGGER ? "Hardware PLAY" : "SimConnect Custom PLAY";
                                         var playH = PlayTriggered;
-                                        if (playH != null) playH(this, "SimConnect Custom PLAY");
+                                        if (playH != null) playH(this, label);
                                     }
                                 }
                                 else if (uEventId == EVT_MARKER_SOUND_TOGGLE || uEventId == EVT_MARKER_BEACON_TEST_MUTE || uEventId == EVT_CUSTOM_STOP)

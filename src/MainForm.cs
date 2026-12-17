@@ -369,7 +369,7 @@ REALSIMGEAR GMA-ADDON / GMA 350 HARDWARE PANEL
    C:\Program Files\RealSimGear MSFS Device Interface\Device Interface\CommandMapping.ini
    (Note: RealSimGear replaces the entire section when overridden, so keep the other buttons!)
 3. Replace '; BTN_PLAY-=UNAVAILABLE' (or '; BTN_PLAY=UNAVAILABLE') with:
-   BTN_PLAY-=PilotEdge.ClearancePlay
+   BTN_PLAY-=RADIO_VOR4_IDENT_DISABLE
 4. Restart RealSimGear Device Interface. Pressing physical PLAY now triggers the clearance recorder in ANY aircraft!
 
 STREAM DECK / SPAD.NEXT / AXIS & OHS / MOBIFLIGHT
