@@ -69,9 +69,9 @@ Steps:
 
 The mapped line:
 ```ini
-BTN_PLAY-=[((>B:AS1000_MID_Play_Push))]
+BTN_PLAY-=PilotEdge.ClearancePlay
 ```
-sends the stock G1000 `PLAY` Input Event directly into MSFS (animating the virtual button and triggering the clearance recorder).
+sends a custom SimConnect client event directly to the clearance recorder — so your physical RealSimGear `PLAY` button works in **every MSFS 2020/2024 aircraft** (G1000, steam-gauge, third-party, or airliner).
 
 ### 3. Stream Deck / SPAD.neXt / Axis & Ohs / MobiFlight
 - **SimConnect:** Fire `B:AS1000_MID_Play_Push` or custom client event `PilotEdge.ClearancePlay` / `PilotEdge.ClearanceStop`.
