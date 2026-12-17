@@ -88,7 +88,8 @@ namespace PilotEdgeClearanceRecorder
         private readonly Dictionary<ulong, string> _subscribedPlayHashes = new Dictionary<ulong, string>();
         private readonly Dictionary<ulong, string> _subscribedStopHashes = new Dictionary<ulong, string>();
         private readonly Dictionary<ulong, long> _subscribeTimestampMs = new Dictionary<ulong, long>();
-        private long _lastPlayFireMs = long.MinValue;
+        private readonly Dictionary<ulong, double> _lastInputEventValue = new Dictionary<ulong, double>();
+        private long _lastPlayFireMs = -1000;
         private bool _reEnumerateRequested;
 
         public bool IsConnected { get; private set; }
@@ -196,6 +197,7 @@ namespace PilotEdgeClearanceRecorder
                     _subscribedPlayHashes.Clear();
                     _subscribedStopHashes.Clear();
                     _subscribeTimestampMs.Clear();
+                    _lastInputEventValue.Clear();
                     if (IsConnected)
                     {
                         UpdateStatus(false, "MSFS: Disconnected");
@@ -209,6 +211,8 @@ namespace PilotEdgeClearanceRecorder
             _subscribedPlayHashes.Clear();
             _subscribedStopHashes.Clear();
             _subscribeTimestampMs.Clear();
+            _lastInputEventValue.Clear();
+            _lastPlayFireMs = -1000;
 
             if (_subscribeSystemEvent != null)
                 _subscribeSystemEvent(hSim, EVT_AIRCRAFT_LOADED, "AircraftLoaded");
@@ -217,8 +221,8 @@ namespace PilotEdgeClearanceRecorder
             {
                 _mapClientEvent(hSim, EVT_MARKER_SOUND_TOGGLE, "MARKER_SOUND_TOGGLE");
                 _mapClientEvent(hSim, EVT_MARKER_BEACON_TEST_MUTE, "MARKER_BEACON_TEST_MUTE");
-                _mapClientEvent(hSim, EVT_CUSTOM_PLAY, "PILOTEDGE_CLEARANCE_PLAY");
-                _mapClientEvent(hSim, EVT_CUSTOM_STOP, "PILOTEDGE_CLEARANCE_STOP");
+                _mapClientEvent(hSim, EVT_CUSTOM_PLAY, "PilotEdge.ClearancePlay");
+                _mapClientEvent(hSim, EVT_CUSTOM_STOP, "PilotEdge.ClearanceStop");
                 _addEventToGroup(hSim, GROUP_MKR, EVT_MARKER_SOUND_TOGGLE, 0);
                 _addEventToGroup(hSim, GROUP_MKR, EVT_MARKER_BEACON_TEST_MUTE, 0);
                 _addEventToGroup(hSim, GROUP_MKR, EVT_CUSTOM_PLAY, 0);
@@ -292,6 +296,7 @@ namespace PilotEdgeClearanceRecorder
                                 _subscribedPlayHashes.Clear();
                                 _subscribedStopHashes.Clear();
                                 _subscribeTimestampMs.Clear();
+                                _lastInputEventValue.Clear();
                                 lastEnumMs = sw.ElapsedMilliseconds;
                                 _enumerateInputEvents(hSim, REQ_ENUM_INPUT_EVENTS);
                             }
@@ -404,12 +409,16 @@ namespace PilotEdgeClearanceRecorder
             ulong hash = (ulong)Marshal.ReadInt64(pData, 12);
             int eType = Marshal.ReadInt32(pData, 20);
 
-            double dVal = 1.0;
+            double dVal = 0.0;
             if (eType == 0 && cbData >= 32)
             {
                 long bits = Marshal.ReadInt64(pData, 24);
                 dVal = BitConverter.Int64BitsToDouble(bits);
             }
+
+            double prevVal = 0.0;
+            bool hadPrev = _lastInputEventValue.TryGetValue(hash, out prevVal);
+            _lastInputEventValue[hash] = dVal;
 
             long subTime;
             if (_subscribeTimestampMs.TryGetValue(hash, out subTime) && (nowMs - subTime) < 250)
@@ -421,7 +430,11 @@ namespace PilotEdgeClearanceRecorder
             string stopName;
             if (_subscribedPlayHashes.TryGetValue(hash, out playName))
             {
-                if (eType != 0 || dVal > 0.5)
+                // Stateless push Input Events like AS1000_MID_Play have no GET_STATE_EXTERNAL and always
+                // report dVal == 0.0 on every click. Stateful momentary buttons report 1.0 on press and 0.0 on release.
+                // Trigger on: non-double events, dVal > 0.5 (push edge), OR dVal <= 0.5 when previous value was NOT > 0.5 (stateless push).
+                bool isReleaseEdge = (eType == 0 && dVal <= 0.5 && hadPrev && prevVal > 0.5);
+                if (!isReleaseEdge)
                 {
                     if (nowMs - _lastPlayFireMs > 60)
                     {
@@ -433,11 +446,9 @@ namespace PilotEdgeClearanceRecorder
             }
             else if (_subscribedStopHashes.TryGetValue(hash, out stopName))
             {
-                if (eType != 0 || dVal > 0.5)
-                {
-                    var stopH = StopTriggered;
-                    if (stopH != null) stopH(this, "MSFS " + stopName);
-                }
+                // MKR/MUTE is a toggle (0->1 or 1->0); either toggle direction should halt active playback.
+                var stopH = StopTriggered;
+                if (stopH != null) stopH(this, "MSFS " + stopName);
             }
         }
 

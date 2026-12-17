@@ -253,9 +253,10 @@ namespace PilotEdgeClearanceRecorder
 
         private string BuildStatusJson()
         {
+            string safeEvent = (_lastTriggerLog ?? "").Replace("\\", "\\\\").Replace("\"", "\\\"");
             return string.Format(
                 CultureInfo.InvariantCulture,
-                "{{\"playing\":{0},\"recording\":{1},\"processAttached\":{2},\"simConnectConnected\":{3},\"blocks\":{4},\"storedSeconds\":{5},\"maxSeconds\":{6},\"levelDb\":{7}}}",
+                "{{\"playing\":{0},\"recording\":{1},\"processAttached\":{2},\"simConnectConnected\":{3},\"blocks\":{4},\"storedSeconds\":{5},\"maxSeconds\":{6},\"levelDb\":{7},\"lastEvent\":\"{8}\"}}",
                 _engine.IsPlaying ? "true" : "false",
                 _engine.IsRecording ? "true" : "false",
                 _capture.IsAttached ? "true" : "false",
@@ -263,7 +264,8 @@ namespace PilotEdgeClearanceRecorder
                 _engine.BlockCount,
                 _engine.TotalStoredSeconds.ToString("F1", CultureInfo.InvariantCulture),
                 _engine.MaxBufferSeconds.ToString("F1", CultureInfo.InvariantCulture),
-                _engine.CurrentLevelDb.ToString("F1", CultureInfo.InvariantCulture));
+                _engine.CurrentLevelDb.ToString("F1", CultureInfo.InvariantCulture),
+                safeEvent);
         }
 
         public static string FormatTime(double seconds)
